@@ -1,0 +1,11 @@
+**/.git/**
+**/.idea/**
+**/node_modules/**
+**/.clasp.json
+**/.claspignore
+**/sheet.rar
+pwa/**
+gh-sw.js
+gh-pages-index.html
+firebase-init.js
+.idea/**
