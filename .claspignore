@@ -8,4 +8,5 @@ pwa/**
 gh-sw.js
 gh-pages-index.html
 firebase-init.js
+sw.js
 .idea/**

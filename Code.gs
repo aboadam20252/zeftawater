@@ -11,7 +11,7 @@ var SHEETS = {
 };
 
 var COL = {
-  EMP: { CODE: 0, USERNAME: 1, PASS: 2, TYPE: 3, NAME: 4, EMAIL: 5, PROFILE: 6, TOKEN: 7, LASTLOGIN: 8, DEVICE: 9, PHONE: 10 },
+  EMP: { CODE: 0, USERNAME: 1, PASS: 2, TYPE: 3, NAME: 4, EMAIL: 5, PROFILE: 6, TOKEN: 7, LASTLOGIN: 8, DEVICE: 9, PHONE: 10, FORCE_PASS: 11 },
   CRED: { CODE: 0, NAME: 1, ORD_SHARE: 2, CAS_SHARE: 3, USED_ORD: 4, USED_PERM: 5, USED_DELAY: 6, AVAIL_ORD: 7, USED_CAS: 8, AVAIL_CAS: 9, SICK: 10, MISSIONS: 11, UNPAID: 12, COMP: 13 },
   REC: { CODE: 0, NAME: 1, CAT: 2, FDATE: 3, TDATE: 4, DAYS: 5, MULT: 6, STATUS: 7, REM: 8, RDATE: 9 },
   ASSIGN: { CODE: 0, NAME: 1, DETAILS: 2, ALLOW: 3, DATE: 4 }
@@ -96,7 +96,8 @@ function authenticate(usernameOrCode, password, deviceInfo) {
           type: data[i][COL.EMP.TYPE],
           name: data[i][COL.EMP.NAME],
           email: data[i][COL.EMP.EMAIL],
-          profileUrl: data[i][COL.EMP.PROFILE] || ""
+          profileUrl: data[i][COL.EMP.PROFILE] || "",
+          forcePass: data[i][COL.EMP.FORCE_PASS] === true || data[i][COL.EMP.FORCE_PASS] === 'TRUE' || data[i][COL.EMP.FORCE_PASS] === 'true'
         };
       }
     }
@@ -172,6 +173,7 @@ function getEmployeesList() {
       lastLogin: data[i][COL.EMP.LASTLOGIN] ? Utilities.formatDate(new Date(data[i][COL.EMP.LASTLOGIN]), Session.getScriptTimeZone(), "yyyy-MM-dd HH:mm") : "لم يدخل بعد",
       deviceInfo: data[i][COL.EMP.DEVICE] || "غير متوفر",
       phone: data[i][COL.EMP.PHONE] || "",
+      forcePass: data[i][COL.EMP.FORCE_PASS] === true || data[i][COL.EMP.FORCE_PASS] === 'TRUE' || data[i][COL.EMP.FORCE_PASS] === 'true',
       rowIndex: i
     });
   }
@@ -200,8 +202,8 @@ function addUser(username, password, type, name, email, profileUrl, empCode, pho
     if (data[i][COL.EMP.CODE].toString() === empCode.toString()) return { success: false, message: 'كود الموظف موجود بالفعل' };
     if (data[i][COL.EMP.USERNAME].toString() === username) return { success: false, message: 'اسم المستخدم موجود بالفعل' };
   }
-  var hashedPass = sha256(password.toString());
-  sheet.appendRow([empCode, username, hashedPass, type, name, email, profileUrl || "", "", "", "", phone || ""]);
+  var hashedPass = sha256("123456");
+  sheet.appendRow([empCode, username, hashedPass, type, name, email, profileUrl || "", "", "", "", phone || "", true]);
   return { success: true };
 }
 
@@ -267,12 +269,25 @@ function changePassword(code, oldP, newP) {
       }
       if (match) {
         sheet.getRange(i + 1, COL.EMP.PASS + 1).setValue(sha256(newP.toString()));
+        sheet.getRange(i + 1, COL.EMP.FORCE_PASS + 1).setValue(false);
         return { success: true };
       }
       return { success: false, message: 'الباسورد الحالي خطأ' };
     }
   }
   return { success: false, message: 'المستخدم غير موجود' };
+}
+
+function resetAllPasswords() {
+  const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SHEETS.EMPLOYEES);
+  if (!sheet) return { success: false, message: 'Sheet Employees missing' };
+  const data = sheet.getDataRange().getValues();
+  var hashed = sha256("123456");
+  for (let i = 1; i < data.length; i++) {
+    sheet.getRange(i + 1, COL.EMP.PASS + 1).setValue(hashed);
+    sheet.getRange(i + 1, COL.EMP.FORCE_PASS + 1).setValue(true);
+  }
+  return { success: true, count: data.length - 1 };
 }
 
 /**
@@ -1465,7 +1480,7 @@ function rebuildAndSyncSystem() {
 function rebuildSystemStructures() {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   const sheetsConfig = [
-    { name: 'Employees', headers: ['Employee Code', 'Username', 'Password', 'Type', 'Name', 'Email', 'ProfileUrl', 'Token', 'Last Login', 'Device Info', 'Phone'] },
+    { name: 'Employees', headers: ['Employee Code', 'Username', 'Password', 'Type', 'Name', 'Email', 'ProfileUrl', 'Token', 'Last Login', 'Device Info', 'Phone', 'ForceChangePass'] },
     { name: 'LeaveCredits', headers: ['Employee Code', 'Employee Name', 'Yearly Share Ord', 'Yearly Share Cas', 'Used Ord', 'Used Permits', 'Used Delays', 'Available Ord', 'Used Cas', 'Available Cas', 'Sick Leaves', 'Missions', 'Unpaid', 'Compensatory Credit'] },
     { name: 'LeaveRecords', headers: ['Employee Code', 'Employee Name', 'Category', 'From Date', 'Till Date', 'Days', 'Multiplier', 'Status', 'Remarks', 'Record Date'] },
     { name: 'Assignments', headers: ['Employee Code', 'Employee Name', 'Details', 'Allowance', 'Date'] },
